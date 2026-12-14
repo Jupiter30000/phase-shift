@@ -1,0 +1,78 @@
+﻿<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Phase Shift — эффекты рабочего стола для Windows</title>
+<meta name="description" content="Скачайте Phase Shift 4 для Windows 10 и 11. Минутный цикл экранных эффектов с музыкой и выходом по Esc.">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#100e17;color:#f5f2ff;font:17px/1.55 Arial,sans-serif}
+main{width:min(1160px,90%);margin:auto}
+nav,footer,.bar,.row{display:flex;justify-content:space-between;align-items:center}
+nav,footer{padding:24px 0;font: bold 15px Consolas,monospace}
+nav{border-bottom:1px solid #3d364e}
+nav b{display:flex;align-items:center;gap:12px;letter-spacing:1px}
+nav i{width:25px;height:25px;background:repeating-linear-gradient(90deg,#c2ff66 0 5px,transparent 5px 9px);transform:skew(-20deg)}
+a{color:inherit;text-decoration:none}a:hover{color:#c2ff66}
+.hero{display:grid;grid-template-columns:46% 54%;align-items:center;padding:76px 0 68px}
+.tag,small,summary,code,.bar{font:14px/1.5 Consolas,monospace}
+.tag{color:#cbff83;letter-spacing:1px}
+h1{font:bold clamp(80px,9vw,136px)/.82 Arial,sans-serif;letter-spacing:-.09em;margin:26px 0 30px}
+h1 span{color:#b598ff;text-shadow:4px 2px #5934af,-3px -1px #f362aa}
+p{color:#cec9db;max-width:435px;margin:0 0 26px}
+.download{background:#c2ff66;color:#15121a;border:2px solid #dfffaf;display:inline-flex;gap:28px;padding:15px 23px;box-shadow:4px 4px #6545a7;font-size:19px;font-weight:bold;align-items:center}
+.download:hover{color:#100e17;background:white;transform:translateY(-2px)}
+small{display:block;color:#b6afc9;margin-top:16px}
+.art{position:relative;isolation:isolate;aspect-ratio:1.2;display:grid;place-items:center;background:radial-gradient(ellipse,#633d99,transparent 70%)}
+.art:before{position:absolute;content:"";inset:0;background:radial-gradient(#9376bb 1px,transparent 1.5px) 0 0/16px 16px;mask-image:radial-gradient(ellipse,black 50%,transparent 74%);z-index:-1}
+.win{position:absolute;width:81%;height:76%;background:#1d1645;border:3px outset #ddd6f3;box-shadow:7px 7px #0a0617;transform:rotate(-5deg)}
+.bar{padding:3px 7px;background:linear-gradient(90deg,#4224a7,#9064fd);font-weight:bold;color:white}
+.bar b{color:black;background:#dad7ec;padding:0 4px;line-height:17px;border:2px outset white}
+.tunnel{position:absolute;inset:31px 0 0;overflow:hidden;background:#1c1135}
+.tunnel i{position:absolute;inset:var(--i);border:2px solid #dabaff;box-shadow:4px 2px #fb589b,-4px -2px #54fbed}
+.tunnel i:nth-child(3n){background:#6943c5}
+.tunnel i:nth-child(3n+1){background:#211737}
+.art svg{position:absolute;width:53%;right:0;bottom:0;filter:drop-shadow(5px 6px #130927)}
+.warn{color:#ffd993;font-size:15px;border-block:1px solid #473d59;padding:19px 0}
+h2{font-size:34px;letter-spacing:-1.5px;margin:40px 0 20px}
+.row{align-items:flex-start;gap:28px}
+article{flex:1;color:#c8c1d8}
+article b{display:block;color:#f6f3ff;margin-bottom:8px}
+article b:before{content:attr(data-n);font:16px Consolas,monospace;color:#b598ff;margin-right:12px}
+summary{cursor:pointer;color:#cbb3ff;padding:24px 0}
+code{overflow-wrap:anywhere}
+footer{border-top:1px solid #3d364e;color:#b6afc9;margin-top:16px}
+@media(max-width:760px){.hero{grid-template-columns:1fr;padding:42px 0 24px}.row{display:grid}.art{margin:25px auto 0;width:min(100%,480px)}h1{font-size:clamp(68px,18vw,108px)}nav,footer{font-size:13px}.download{font-size:17px}.tag{font-size:12px}}
+</style>
+<main>
+<nav><b><i></i> PHASE SHIFT</b><a href="https://github.com/Jupiter30000/phase-shift">GitHub ↗</a></nav>
+<section class="hero">
+<div>
+<div class="tag">V4.0 &nbsp; / &nbsp; WINDOWS 10 + 11</div>
+<h1>Phase<br><span>Shift</span></h1>
+<p>Рабочий стол уходит в туннель под ритм байтбита. За минуту след курсора обрастает значками, цвета меняются, окна ошибок заполняют экран. Затем всё повторяется.</p>
+<a class="download" href="PhaseShift-4.zip" download>Скачать ZIP <span>↓</span></a>
+<small>Без установки &nbsp; · &nbsp; Выход по Esc</small>
+</div>
+<div class="art" aria-hidden="true">
+<div class="win"><div class="bar">PhaseShift.exe <b>×</b></div>
+<div class="tunnel"><i style="--i:2.00%"></i><i style="--i:4.18%"></i><i style="--i:6.36%"></i><i style="--i:8.54%"></i><i style="--i:10.72%"></i><i style="--i:12.90%"></i><i style="--i:15.08%"></i><i style="--i:17.26%"></i><i style="--i:19.44%"></i><i style="--i:21.62%"></i><i style="--i:23.80%"></i><i style="--i:25.98%"></i><i style="--i:28.16%"></i><i style="--i:30.34%"></i><i style="--i:32.52%"></i><i style="--i:34.70%"></i><i style="--i:36.88%"></i><i style="--i:39.06%"></i><i style="--i:41.24%"></i><i style="--i:43.42%"></i><i style="--i:45.60%"></i><i style="--i:47.78%"></i></div></div>
+<svg viewBox="0 0 220 180"><g transform="translate(0 12) rotate(6 100 50)">
+<path fill="#d4d0df" stroke="#170e2a" stroke-width="3" d="M4 4H203V108H4Z"/>
+<path fill="#5025c1" d="M7 7H200V24H7Z"/>
+<text x="12" y="20" fill="white" font-family="monospace" font-weight="bold" font-size="11">System error</text>
+<circle cx="36" cy="52" r="17" fill="#ed304f"/><path stroke="white" stroke-width="5" d="M28 44L44 60M28 60L44 44"/>
+<text x="62" y="56" font-family="monospace" font-size="12">0xC0000005</text>
+<rect x="74" y="78" width="59" height="20" fill="none" stroke="#392f47"/><text x="96" y="92" font-family="Arial" font-size="11">OK</text></g>
+<path stroke="#130d26" stroke-width="4" fill="white" d="M120 99V162L136 146L150 174L165 167L151 140H175Z"/></svg>
+</div></section>
+<div class="warn">⚠ &nbsp; Резкая инверсия всего экрана и громкий звук. При чувствительности к вспышкам не запускайте показ.</div>
+<h2>Как запустить</h2>
+<div class="row">
+<article><b data-n="01">Распакуйте архив</b>Оставьте четыре файла в одной папке. Нужна Windows 10 версии 2004 или новее.</article>
+<article><b data-n="02">Откройте Start.bat</b>Убавьте громкость и выберите запуск со звуком или без него. Окна ошибок — часть показа.</article>
+<article><b data-n="03">Нажмите Esc для выхода</b>Показ и музыка остановятся. Кнопка ОК закрывает только одно окно ошибки.</article>
+</div>
+<details><summary>Проверить SHA-256 архива</summary><code>32CEC7BD550946782C7CD4ACD95049C51671793D928F6CC91F78FAA5B8E33751</code></details>
+<footer><span>Phase Shift / 4.0</span><a href="https://github.com/Jupiter30000/phase-shift/blob/main/PhaseShift.cs">Исходный код ↗</a></footer>
+</main></html>
