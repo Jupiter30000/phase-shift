@@ -46,11 +46,22 @@ public sealed class PhaseShift : Form {
     readonly Point[] trail=new Point[32], marks=new Point[96];
     readonly Random random=new Random();
     readonly Random colors=new Random();
-    readonly Form[] slots=new Form[9];
+    [DllImport("gdi32.dll")] static extern bool PlgBlt(IntPtr dest,[In] Point[] corners,IntPtr src,int x,int y,int width,int height,IntPtr maskBitmap,int mx,int my);
+    [DllImport("msimg32.dll")] static extern bool AlphaBlend(IntPtr dest,int x,int y,int width,int height,IntPtr src,int sx,int sy,int sw,int sh,int blend);
+    readonly Point[] corners=new Point[3];
+    Surface scene,small,turn,history;
+    int rw,rh;
+    double lastTurn=-1;
     double nextError=40, nextTunnel, lostFocus=-1;
     int colorSlot=-1, mask;
     [DllImport("gdi32.dll")] static extern IntPtr CreateSolidBrush(int color);
     sealed class Notice : Form {
+        public Surface snapshot;
+        public bool testing;
+        protected override void Dispose(bool disposing) {
+            if(disposing && snapshot!=null) { snapshot.Dispose(); snapshot=null; }
+            base.Dispose(disposing);
+        }
         protected override bool ShowWithoutActivation { get { return true; } }
     }
     readonly int w,h;
@@ -82,6 +93,11 @@ public sealed class PhaseShift : Form {
             desktop=new Surface(screen,w,h);
             frame=new Surface(screen,w,h);
             previous=new Surface(screen,w,h);
+            scene=new Surface(screen,w,h);
+            rw=Math.Min(w,1024); rh=h*rw/w;
+            small=new Surface(screen,rw,rh);
+            turn=new Surface(screen,rw,rh);
+            history=new Surface(screen,rw,rh);
             if(sound) wave=Synth();
         } catch { Dispose(); throw; }
         finally { ReleaseDC(IntPtr.Zero,screen); }
@@ -100,6 +116,10 @@ public sealed class PhaseShift : Form {
             if(reader!=null && reader.IsAlive) reader.Join();
             stop.Dispose();
             timer.Dispose();
+            if(scene!=null) scene.Dispose();
+            if(small!=null) small.Dispose();
+            if(turn!=null) turn.Dispose();
+            if(history!=null) history.Dispose();
             if(incoming!=null) incoming.Dispose();
             if(player!=null) { player.Stop(); player.Dispose(); }
             if(wave!=null) wave.Dispose();
@@ -149,7 +169,7 @@ public sealed class PhaseShift : Form {
             nextTunnel=0;
             if(Visible && ActiveForm!=null) Activate();
             foreach(Form box in OwnedForms) box.Close();
-            Array.Clear(slots,0,slots.Length);
+            lastTurn=-1;
         }
         return elapsed%Seconds;
     }
@@ -158,7 +178,7 @@ public sealed class PhaseShift : Form {
         if(closing) return;
         if((GetAsyncKeyState(27)&0x8000)!=0) { Close(); return; }
         try {
-            // Owned windows can briefly leave ActiveForm null during replacement.
+            // Focus may be temporarily unset while owned windows close.
             if(ActiveForm!=null) lostFocus=-1;
             else if(lostFocus<0) lostFocus=t;
             else if(t-lostFocus>1.2) { Close(); return; }
@@ -175,24 +195,24 @@ public sealed class PhaseShift : Form {
                 }
             }
             t=CycleTime(t);
-            Render(t,PointToClient(Cursor.Position));
             UpdateErrors(t,false);
+            Render(t,PointToClient(Cursor.Position));
             Invalidate();
         } catch(Exception ex) { failure=ex; Close(); }
     }
     void UpdateErrors(double t,bool test) {
         if(t<nextError) return;
         nextError=t+.74;
-        int slot=issued%slots.Length;
-        Form old=slots[slot];
-        if(old!=null && !old.IsDisposed) {
-            if(old.ContainsFocus) Activate();
-            old.Close();
-        }
-        Form box=ErrorWindow(issued++);
-        slots[slot]=box;
+        Notice box=(Notice)ErrorWindow(issued++);
+        box.testing=test;
         if(test) { box.TopMost=false; box.Location=new Point(-30000,-30000); box.Opacity=0; }
+        else box.Opacity=.32;
         box.Show(this);
+        using(Bitmap image=new Bitmap(box.Width,box.Height)) {
+            box.DrawToBitmap(image,new Rectangle(Point.Empty,box.Size));
+            box.snapshot=new Surface(frame.dc,box.Width,box.Height);
+            using(Graphics g=Graphics.FromHdc(box.snapshot.dc)) g.DrawImageUnscaled(image,0,0);
+        }
     }
     void Palette(double t) {
         int slot=t<25.75?-1:(int)((t-25.75)/3);
@@ -222,10 +242,12 @@ public sealed class PhaseShift : Form {
     }
     void Stamp(int index,Point p) {
         Icon icon=icons[index%icons.Length];
-        DrawIconEx(frame.dc,p.X-icon.Width/2,p.Y-icon.Height/2,icon.Handle,0,0,0,IntPtr.Zero,3);
+        DrawIconEx(scene.dc,p.X-icon.Width/2,p.Y-icon.Height/2,icon.Handle,0,0,0,IntPtr.Zero,3);
     }
     void PaintBase(double t) {
-        IntPtr d=frame.dc, src=desktop.dc;
+        PaintBands(t,frame.dc,scene.dc,w,h);
+    }
+    void PaintBands(double t,IntPtr d,IntPtr src,int w,int h) {
         if(t<20) {
             BitBlt(d,0,0,w,h,src,0,0,Copy);
             return;
@@ -237,13 +259,9 @@ public sealed class PhaseShift : Form {
         for(int y=0;y<h;y+=32) {
             int rows=Math.Min(32,h-y);
             int shift=(int)(w*.032*Math.Sin(y*.018+t*5)*Math.Sin(t*1.7));
-            int rim=Math.Max(2,w/35);
-            bool sidesOnly=t>=50 && y>=h/35 && y+rows<=h-h/35;
             for(int x=0;x<w;) {
-                if(sidesOnly && x==rim) x=w-rim;
                 int start=(x-shift+w)%w;
                 int length=Math.Min((x<edge?edge:w)-x,w-start);
-                if(sidesOnly && x<rim) length=Math.Min(length,rim-x);
                 int op=x<edge?Invert:Copy;
                 if(!mx && !my) BitBlt(d,x,y,length,rows,src,start,y,op);
                 else StretchBlt(d,x,y,length,rows,src,mx?w-1-start:start,my?h-1-y:y,
@@ -252,8 +270,7 @@ public sealed class PhaseShift : Form {
             }
         }
     }
-    void Fracture(double t) {
-        IntPtr d=frame.dc;
+    void Fracture(double t,IntPtr d,int w,int h) {
         // Falling columns and horizontal displacements.
         for(int i=0;i<21;i++) {
             int x=(i*173+w/13)%w;
@@ -277,16 +294,54 @@ public sealed class PhaseShift : Form {
             }
         }
     }
-    void Tunnel() {
+    void Tunnel(IntPtr d,IntPtr source,int w,int h) {
         // Equal opposite margins keep the vanishing point fixed even on ultrawide displays.
         int x=Math.Max(2,w/35),y=Math.Max(2,h/35);
-        IntPtr d=frame.dc;
-        StretchBlt(d,x,y,w-2*x,h-2*y,previous.dc,0,0,w,h,Copy);
+        StretchBlt(d,x,y,w-2*x,h-2*y,source,0,0,w,h,Copy);
         // Invert only the rim so the recursive copies don't flash the entire screen.
         BitBlt(d,0,0,w,y/2,d,0,0,Invert);
         BitBlt(d,0,h-y/2,w,y/2,d,0,h-y/2,Invert);
         BitBlt(d,0,y/2,x/2,h-2*(y/2),d,0,y/2,Invert);
         BitBlt(d,w-x/2,y/2,x/2,h-2*(y/2),d,w-x/2,y/2,Invert);
+    }
+    void PlaceNotices(Point cursor) {
+        foreach(Form f in OwnedForms) {
+            Notice box=f as Notice;
+            if(box==null || box.snapshot==null) continue;
+            int x=box.Left-originX,y=box.Top-originY;
+            if(!box.testing) {
+                bool hover=new Rectangle(x,y,box.Width,box.Height).Contains(cursor);
+                double opacity=hover || box.ContainsFocus?1:.32;
+                if(Math.Abs(box.Opacity-opacity)>.01) box.Opacity=opacity;
+            }
+            BitBlt(scene.dc,x,y,box.Width,box.Height,box.snapshot.dc,0,0,Copy);
+        }
+    }
+    void RotateBlur(double t) {
+        // Keep a lower-resolution motion history, independent of tunnel feedback.
+        double u=t-34, strength=Math.Min(1,u/1.5);
+        double angle=strength*(.19*Math.Sin(u*1.47)+.09*Math.Sin(u*2.7));
+        double cx=rw*(.5+.12*strength*Math.Sin(u*1.24));
+        double cy=rh*(.5+.16*strength*Math.Sin(u*1.93));
+        double c=Math.Cos(angle),s=Math.Sin(angle);
+        for(int i=0;i<3;i++) {
+            double x=(i==1?.5:-.5)*rw, y=(i==2?.5:-.5)*rh;
+            corners[i]=new Point((int)Math.Round(cx+x*c-y*s),(int)Math.Round(cy+x*s+y*c));
+        }
+        StretchBlt(turn.dc,0,0,rw,rh,scene.dc,0,0,w,h,Copy);
+        PaintBands(t,small.dc,turn.dc,rw,rh);
+        Fracture(t,small.dc,rw,rh);
+        bool reset=lastTurn<0 || t-lastTurn>.4 || t<lastTurn;
+        if(reset) BitBlt(history.dc,0,0,rw,rh,small.dc,0,0,Copy);
+        // Fill exposed corners with the same scene before blending successive poses.
+        BitBlt(turn.dc,0,0,rw,rh,small.dc,0,0,Copy);
+        if(!PlgBlt(turn.dc,corners,small.dc,0,0,rw,rh,IntPtr.Zero,0,0))
+            throw new InvalidOperationException("Rotation failed");
+        int alpha=(int)(255*(1-Math.Exp(-Math.Max(.012,t-lastTurn)/.095)));
+        if(!AlphaBlend(history.dc,0,0,rw,rh,turn.dc,0,0,rw,rh,alpha<<16))
+            throw new InvalidOperationException("Motion blend failed");
+        if(t<50) StretchBlt(frame.dc,0,0,w,h,history.dc,0,0,rw,rh,Copy);
+        lastTurn=t;
     }
     void Render(double t,Point cursor) {
         int stage=(int)t/10;
@@ -298,26 +353,16 @@ public sealed class PhaseShift : Form {
         Surface swap=previous; previous=frame; frame=swap;
         Palette(t);
         bool advance=stage!=5 || t>=nextTunnel;
-        if(advance) PaintBase(t);
-        else BitBlt(frame.dc,0,0,w,h,previous.dc,0,0,Copy);
-        if(stage>=1 && stage<5) Fracture(t);
+        if(!advance) {
+            BitBlt(frame.dc,0,0,w,h,previous.dc,0,0,Copy);
+            return;
+        }
+        BitBlt(scene.dc,0,0,w,h,desktop.dc,0,0,Copy);
         if(t>=nextMark) {
             marks[marked++%marks.Length]=new Point(random.Next(w),random.Next(h));
             nextMark=t+(stage==0?.115:.045);
         }
-        if(advance) for(int i=0;i<Math.Min(marked,marks.Length);i++) Stamp(i,marks[i]);
-        if(stage==5) {
-            if(advance) {
-                nextTunnel=t+.15;
-                Tunnel();
-                Fracture(t);
-            }
-            // Keep new stamps visible inside the nested frames.
-            for(int i=0;i<Math.Min(marked,6);i++) {
-                int index=(marked-1-i)%marks.Length;
-                Stamp(index,marks[index]);
-            }
-        }
+        for(int i=0;i<Math.Min(marked,marks.Length);i++) Stamp(i,marks[i]);
         if(stage>=3) {
             for(int i=0;i<14;i++) {
                 double angle=t*2.2+i*Math.PI/7;
@@ -335,6 +380,19 @@ public sealed class PhaseShift : Form {
                 Stamp(stage==0?0:i/3,p);
                 last=p;
             }
+        }
+        if(stage>=4) PlaceNotices(cursor);
+        if(t>=34) RotateBlur(t);
+        else PaintBase(t);
+        if(stage>=1 && t<34) Fracture(t,frame.dc,w,h);
+        if(stage==5) {
+            nextTunnel=t+.15;
+            StretchBlt(small.dc,0,0,rw,rh,previous.dc,0,0,w,h,Copy);
+            BitBlt(turn.dc,0,0,rw,rh,history.dc,0,0,Copy);
+            Tunnel(turn.dc,small.dc,rw,rh);
+            // Feed live motion into the tunnel without moving its centre.
+            AlphaBlend(turn.dc,0,0,rw,rh,history.dc,0,0,rw,rh,29<<16);
+            StretchBlt(frame.dc,0,0,w,h,turn.dc,0,0,rw,rh,Copy);
         }
     }
     Form ErrorWindow(int i) {
@@ -454,6 +512,7 @@ public sealed class PhaseShift : Form {
                 }
                 Console.WriteLine("Stage {0}: {1:F2} ms",k+1,sw.Elapsed.TotalMilliseconds/40);
             }
+            BitBlt(demo.scene.dc,0,0,demo.w,demo.h,demo.desktop.dc,0,0,Copy);
             demo.PaintBase(25);
             if(GetPixel(demo.frame.dc,demo.w/4,100)!=0xffff) throw new Exception("Negative failed");
             demo.PaintBase(34);
@@ -462,7 +521,7 @@ public sealed class PhaseShift : Form {
                 g.Clear(Color.Black);
                 g.FillRectangle(Brushes.Blue,demo.w/2-20,demo.h/2-20,40,40);
             }
-            demo.Tunnel();
+            demo.Tunnel(demo.frame.dc,demo.previous.dc,demo.w,demo.h);
             if(GetPixel(demo.frame.dc,demo.w/2,demo.h/2)!=0xff0000) throw new Exception("Tunnel center failed");
             using(Form error=demo.ErrorWindow(0)) {
                 error.Owner=demo;
@@ -487,17 +546,32 @@ public sealed class PhaseShift : Form {
             demo.Present(demo.previous.dc,27);
             if(GetPixel(demo.previous.dc,1,1)!=demo.mask) throw new Exception("Color shift failed");
             for(int lap=4;lap<7;lap++) {
+                Form first=null;
                 for(int j=0;j<27;j++) {
                     double t=demo.CycleTime(Seconds*lap+40+j*.75);
                     demo.UpdateErrors(t,true);
                     Application.DoEvents();
-                    if(demo.issued!=j+1 || demo.OwnedForms.Length!=Math.Min(9,j+1)) throw new Exception("Dialog rotation failed");
+                    if(j==0) first=demo.OwnedForms[0];
+                    if(demo.OwnedForms.Length!=j+1 || first.IsDisposed) throw new Exception("Oldest window closed");
+                    if(j==26) {
+                        Notice sample=(Notice)first;
+                        sample.Location=new Point(demo.Left+40,demo.Top+40);
+                        demo.Render(46,Point.Empty);
+                        if(GetPixel(demo.scene.dc,60,60)!=GetPixel(sample.snapshot.dc,20,20))
+                            throw new Exception("Missing error in scene");
+                        demo.Render(46.05,Point.Empty);
+                        if(demo.lastTurn!=46.05 || demo.corners[0]==Point.Empty) throw new Exception("Motion history failed");
+                        sample.Close();
+                        if(demo.OwnedForms.Length!=26) throw new Exception("Manual close failed");
+                        break;
+                    }
+                    if(demo.issued!=j+1) throw new Exception("Dialog retention failed");
                 }
                 demo.CycleTime(Seconds*(lap+1));
                 Application.DoEvents();
                 if(demo.IsDisposed || demo.closing || demo.OwnedForms.Length!=0) throw new Exception("Loop stopped");
             }
-            Console.WriteLine("OK: 81 dialogs, 3 rollovers, full inversion and random color");
+            Console.WriteLine("OK: 81 dialogs, scene composition, rotation, manual close, 3 rollovers, full inversion and random color");
             demo.reader=new System.Threading.Thread(demo.ReadLoop) { IsBackground=true };
             demo.reader.Start();
             sw.Restart();
@@ -530,6 +604,8 @@ public sealed class PhaseShift : Form {
         }
     }
 }
+
+
 
 
 
