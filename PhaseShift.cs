@@ -52,7 +52,7 @@ public sealed class PhaseShift : Form {
     Surface scene,small,turn,history;
     int rw,rh;
     double lastTurn=-1;
-    double nextError=40, nextTunnel, lostFocus=-1;
+    double nextError=40, nextTunnel;
     int colorSlot=-1, mask;
     [DllImport("gdi32.dll")] static extern IntPtr CreateSolidBrush(int color);
     sealed class Notice : Form {
@@ -103,7 +103,6 @@ public sealed class PhaseShift : Form {
         finally { ReleaseDC(IntPtr.Zero,screen); }
         timer.Tick+=delegate { TickFrame(); };
         KeyDown+=delegate(object o,KeyEventArgs e) { if(e.KeyCode==Keys.Escape) Close(); };
-        MouseDown+=delegate { Close(); };
     }
     protected override void OnFormClosing(FormClosingEventArgs e) {
         closing=true;
@@ -178,10 +177,6 @@ public sealed class PhaseShift : Form {
         if(closing) return;
         if((GetAsyncKeyState(27)&0x8000)!=0) { Close(); return; }
         try {
-            // Focus may be temporarily unset while owned windows close.
-            if(ActiveForm!=null) lostFocus=-1;
-            else if(lostFocus<0) lostFocus=t;
-            else if(t-lostFocus>1.2) { Close(); return; }
             if(t>=nextCapture) {
                 if(Screen.PrimaryScreen.Bounds!=Bounds) { Close(); return; }
                 nextCapture=t+.5;
@@ -604,9 +599,3 @@ public sealed class PhaseShift : Form {
         }
     }
 }
-
-
-
-
-
-
